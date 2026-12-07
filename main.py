@@ -5,26 +5,33 @@ GRID_SIZE = 9
 DUCK_AMOUNT = 10
 
 board: list[list]
-buttons: list[list]
+tiles: list[list]
+first_click: tuple = ()
 
 
 def main():
-    global board
-    board = createBoard()
-    placeDucks(board)
-    setSurrounds(board)
     createTk()
 
 
 class Tile:
-    def __init__(self, duck=False, revealed=False, surrounds=0):
+    def __init__(self, x: int, y: int, duck=False, revealed=False, surrounds=0):
+        self.x = x
+        self.y = y
         self.duck = duck  # Is there a duck on this tile?
         self.revealed = revealed  # Is this tiled revealed?
         self.surrounds = surrounds  # How many ducks surrounds this tile?
 
 
 def on_click(row, col):
-    print(f"Clicked: {row}, {col}\n")
+    global first_click
+    global board
+    if not first_click:
+        first_click = (row, col)
+        print(first_click)
+        board = createBoard()
+        placeDucks()
+        setSurrounds()
+    revealTile(board[row][col])
 
 
 def createBoard() -> list[list]:
@@ -32,12 +39,12 @@ def createBoard() -> list[list]:
     for row in range(GRID_SIZE):
         tile_row = []
         for col in range(GRID_SIZE):
-            tile_row.append(Tile())
+            tile_row.append(Tile(row, col))
         board_tiles.append(tile_row)
     return board_tiles
 
 
-def placeDucks(board: list[list]):
+def placeDucks():
     count = 0
     while count < DUCK_AMOUNT:
         val = random.randint(0, GRID_SIZE * GRID_SIZE - 1)
@@ -45,13 +52,13 @@ def placeDucks(board: list[list]):
         row = val // GRID_SIZE
         col = val % GRID_SIZE
 
-        if not board[row][col].duck:
+        if not board[row][col].duck and first_click != (row, col):
             count += 1
             board[row][col].duck = True
     return board
 
 
-def setSurrounds(board: list[list]):
+def setSurrounds():
     for row in range(GRID_SIZE):
         for col in range(GRID_SIZE):
             if board[row][col].duck:  # If this tile is already a bomb, skip it
@@ -64,22 +71,38 @@ def setSurrounds(board: list[list]):
             board[row][col].surrounding = surrounding
 
 
-def showAllValues(board: list[list]):
+def showAllValues():
     for row in range(GRID_SIZE):
         for col in range(GRID_SIZE):
             if board[row][col].duck:
-                buttons[row][col].config(text="DUCK")
+                tiles[row][col].config(text="DUCK")
             else:
-                buttons[row][col].config(text=board[row][col].surrounding)
+                tiles[row][col].config(text=board[row][col].surrounding)
+
+
+def revealTile(tile: Tile):
+    if tile.duck:
+        print("DEAD")
+        return
+    if tile.revealed:
+        return
+    tiles[tile.x][tile.y].config(text=tile.surrounding)
+    tiles[tile.x][tile.y]["state"] = "disabled"
+    if tile.surrounding == 0:
+        for r in board[max(0, tile.x - 1) : min(GRID_SIZE, tile.x + 2)]:
+            for t in r[max(0, tile.y - 1) : min(GRID_SIZE, tile.y + 2)]:
+                if t.revealed:
+                    continue
+                revealTile(t)
 
 
 def createTk():
-    global buttons
+    global tiles
     root = tk.Tk()
 
     root.title("DuckSweeper")
 
-    buttons = []
+    tiles = []
 
     for row in range(GRID_SIZE):
         button_row = []
@@ -89,11 +112,10 @@ def createTk():
             )
             button.grid(row=row, column=col)
             button_row.append(button)
-        buttons.append(button_row)
+        tiles.append(button_row)
     root.minsize(200, 200)
     root.maxsize(500, 500)
     root.geometry("500x500")
-    showAllValues(board)
     root.mainloop()
 
 
