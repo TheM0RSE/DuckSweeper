@@ -1,7 +1,6 @@
 import sys
 import os
 import tkinter as tk
-from tkinter import font
 import random
 from pygame import mixer
 
@@ -19,16 +18,9 @@ NUMBER_COLORS = {
     8: "chartreuse3",
 }
 
-board: list[list]
-tiles: list[list]
-first_click = False
-
-mixer.init()
-quack = mixer.Sound("Quack.mp3")
-
-
-def main():
-    createTk()
+def restart_program():
+    python = sys.executable
+    os.execl(python, python, *sys.argv)
 
 
 class Tile:
@@ -42,158 +34,180 @@ class Tile:
         self.surrounds = surrounds  # How many ducks surrounds this tile?
         self.flag = flag
 
+class DuckSweeper:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("🦆Sweeper")
+        self.root.geometry("800x800")
+        self.root.minsize(200, 200)
+        self.root.maxsize(1000, 1000)
 
-def on_click(row, col):
-    global first_click
-    global board
-    if not first_click:
-        first_click = True
-        board = createBoard()
-        placeDucks((row, col))
-        setSurrounds()
-    revealTile(board[row][col])
+        self.board: list[list]
+        self.tiles: list[list]
+        self.tiles_left = GRID_SIZE*GRID_SIZE-DUCK_AMOUNT
+        self.first_click = False
 
+        mixer.init()
+        self.quack = mixer.Sound("Quack.mp3")
 
-def on_right_click(_event, row, col):
-    if not first_click:
-        return
-    tile = board[row][col]
-    if tile.flag:
-        tile.flag = False
-        tiles[row][col].config(text="")
-    else:
-        tile.flag = True
-        tiles[row][col].config(text="🚩")
-
-
-def createBoard() -> list[list]:
-    board_tiles = []
-    for row in range(GRID_SIZE):
-        tile_row = []
-        for col in range(GRID_SIZE):
-            tile_row.append(Tile(row, col))
-        board_tiles.append(tile_row)
-    return board_tiles
-
-
-def placeDucks(click_coord: tuple):
-    count = 0
-    while count < DUCK_AMOUNT:
-        val = random.randint(0, GRID_SIZE * GRID_SIZE - 1)
-
-        row = val // GRID_SIZE
-        col = val % GRID_SIZE
-
-        if not board[row][col].duck and click_coord != (row, col):
-            count += 1
-            board[row][col].duck = True
-    return board
-
-
-def setSurrounds():
-    for row in range(GRID_SIZE):
-        for col in range(GRID_SIZE):
-            if board[row][col].duck:  # If this tile is already a bomb, skip it
-                continue
-            surrounds = 0
-            for r in board[max(0, row - 1) : min(GRID_SIZE, row + 2)]:
-                for tile in r[max(0, col - 1) : min(GRID_SIZE, col + 2)]:
-                    if tile.duck:
-                        surrounds += 1
-            board[row][col].surrounds = surrounds
-
-
-def revealTile(tile: Tile):
-    if tile.duck:
-        tiles[tile.x][tile.y].config(
-            text="🦆",
+        self.title_label = tk.Label(
+            self.root,
+            text="🦆Sweeper",
+            font=("JetBrainsMono Nerd Font", 50),
+            fg="black",
+            justify="center",
         )
-        quack.play()
-    if tile.revealed:
-        return
-    tile.revealed = True
-    tiles[tile.x][tile.y]["state"] = "disabled"
-    tiles[tile.x][tile.y].config(bg="gray")
-    if tile.surrounds == 0:
-        for r in board[max(0, tile.x - 1) : min(GRID_SIZE, tile.x + 2)]:
-            for t in r[max(0, tile.y - 1) : min(GRID_SIZE, tile.y + 2)]:
-                if t.revealed:
+        self.title_label.pack(side="top", anchor="center", pady=20)
+        
+        # Create game frame:
+        self.game_frame = tk.Frame(root)
+        self.game_frame.pack(expand=True)
+        self.tiles = self.create_button_grid()
+
+        # Create kill screen:
+        self.kill_screen = tk.Frame(root)
+        tk.Label(
+            self.kill_screen,
+            text="YOU GOT 🦆-ed",
+            font=("JetBrainsMono Nerd Font", 60),
+            fg="white",
+        ).pack(pady=40)
+        tk.Button(
+            self.kill_screen,
+            text="RESTART",
+            font=("JetBrainsMono Nerd Font", 60),
+            fg="white",
+            bg="red",
+            command=restart_program,
+        ).pack(pady=40)
+
+    def create_button_grid(self):
+        button_grid = []
+        for row in range(GRID_SIZE):
+            button_row = []
+            for col in range(GRID_SIZE):
+                button = tk.Button(
+                    self.game_frame,
+                    width=2,
+                    height=2,
+                    font=("Arial", 16),
+                    command=lambda r=row, c=col: self.on_click(r, c),
+                )
+                button.bind(
+                    "<Button-3>", lambda event, r=row, c=col: self.on_right_click(event, r, c)
+                )
+                button.bind(
+                    "<Button-2>", lambda event, r=row, c=col: self.on_right_click(event, r, c)
+                )  # MacOS being weird
+                button.grid(row=row, column=col, sticky="nsew", padx=2, pady=2)
+                button_row.append(button)
+            button_grid.append(button_row)
+        return button_grid
+
+    def on_click(self, row, col):
+        if not self.first_click:
+            self.first_click = True
+            self.board = self.createBoard()
+            self.placeDucks((row, col))
+            self.setSurrounds()
+        if self.board[row][col].flag:
+            return
+        self.revealTile(self.board[row][col])
+
+
+    def on_right_click(self, _event, row, col):
+        if not self.first_click:
+            return
+        tile = self.board[row][col]
+        if tile.flag:
+            tile.flag = False
+            self.tiles[row][col].config(text="")
+        else:
+            tile.flag = True
+            self.tiles[row][col].config(text="🚩")
+
+
+    def createBoard(self) -> list[list]:
+        board_tiles = []
+        for row in range(GRID_SIZE):
+            tile_row = []
+            for col in range(GRID_SIZE):
+                tile_row.append(Tile(row, col))
+            board_tiles.append(tile_row)
+        return board_tiles
+
+
+    def placeDucks(self, click_coord: tuple):
+        count = 0
+        while count < DUCK_AMOUNT:
+            val = random.randint(0, GRID_SIZE * GRID_SIZE - 1)
+
+            row = val // GRID_SIZE
+            col = val % GRID_SIZE
+
+            if not self.board[row][col].duck and click_coord != (row, col):
+                count += 1
+                self.board[row][col].duck = True
+
+
+    def setSurrounds(self):
+        for row in range(GRID_SIZE):
+            for col in range(GRID_SIZE):
+                if self.board[row][col].duck:  # If this tile is already a bomb, skip it
                     continue
-                revealTile(t)
-    else:
-        tiles[tile.x][tile.y].config(
-            text=tile.surrounds,
-            disabledforeground=NUMBER_COLORS[tile.surrounds],
-        )
+                surrounds = 0
+                for r in self.board[max(0, row - 1) : min(GRID_SIZE, row + 2)]:
+                    for tile in r[max(0, col - 1) : min(GRID_SIZE, col + 2)]:
+                        if tile.duck:
+                            surrounds += 1
+                self.board[row][col].surrounds = surrounds
 
 
-def restart_program():
-    python = sys.executable
-    os.execl(python, python, *sys.argv)
+    def revealTile(self, tile: Tile):
+        if tile.duck:
+            self.quack.play()
+            self.revealAllTiles()
+            self.gameOver()
+            return
+        if tile.revealed:
+            return
+        tile.revealed = True
+        self.tiles_left -= 1
+        self.updateRevealedTile(tile)
+        if self.tiles_left <= 0:
+            self.revealAllTiles()
+            return
+        if tile.surrounds == 0:
+            for r in self.board[max(0, tile.x - 1) : min(GRID_SIZE, tile.x + 2)]:
+                for t in r[max(0, tile.y - 1) : min(GRID_SIZE, tile.y + 2)]:
+                    if t.revealed:
+                        continue
+                    self.revealTile(t)
 
-
-def createTk():
-    global tiles
-    root = tk.Tk()
-    root.title("🦆Sweeper")
-    root.geometry("800x800")
-    root.minsize(200, 200)
-    root.maxsize(1000, 1000)
-
-    # KILLSCREEN
-    kill_screen = tk.Frame(root, bg="#333")
-    tk.Label(
-        kill_screen,
-        text="YOU GOT 🦆-ed",
-        font=("JetBrainsMono Nerd Font", 20),
-        fg="white",
-    ).pack(pady=40)
-    tk.Button(
-        kill_screen,
-        text="RESTART",
-        font=("JetBrainsMono Nerd Font", 20),
-        fg="white",
-        bg="red",
-        command=restart_program,
-    )
-
-    grid_frame = tk.Frame(root)
-
-    grid_frame.pack(expand=True)
-
-    tk.Label(
-        root,
-        text="🦆Sweeper",
-        font=("JetBrainsMono Nerd Font", 50),
-        fg="black",
-        justify="center",
-    ).pack(side="top", anchor="center", pady=20)
-
-    tiles = []
-
-    for row in range(GRID_SIZE):
-        button_row = []
-        for col in range(GRID_SIZE):
-            button = tk.Button(
-                grid_frame,
-                width=2,
-                height=2,
-                font=("Arial", 16),
-                command=lambda r=row, c=col: on_click(r, c),
+    def updateRevealedTile(self, tile: Tile):
+        self.tiles[tile.x][tile.y]["state"] = "disabled"
+        self.tiles[tile.x][tile.y].config(bg="gray")
+        if tile.duck:
+            self.tiles[tile.x][tile.y].config(
+                text="🦆",
             )
-            button.bind(
-                "<Button-3>", lambda event, r=row, c=col: on_right_click(event, r, c)
+        elif tile.surrounds != 0:
+            self.tiles[tile.x][tile.y].config(
+                text=tile.surrounds,
+                disabledforeground=NUMBER_COLORS[tile.surrounds],
             )
-            button.bind(
-                "<Button-2>", lambda event, r=row, c=col: on_right_click(event, r, c)
-            )  # MacOS being weird
 
-            button.grid(row=row, column=col, sticky="nsew", padx=2, pady=2)
-            button_row.append(button)
-        tiles.append(button_row)
-
-    root.mainloop()
-
+    def revealAllTiles(self):
+        for row in self.board:
+            for tile in row:
+                if not tile.revealed:
+                    self.updateRevealedTile(tile)
+    
+    def gameOver(self):
+        self.game_frame.pack_forget()
+        self.kill_screen.pack(expand=True)
 
 if __name__ == "__main__":
-    main()
+    root = tk.Tk()
+    game = DuckSweeper(root)
+    root.mainloop()
