@@ -3,6 +3,7 @@ import os
 import tkinter as tk
 import random
 from pygame import mixer
+from PIL import Image, ImageTk
 
 GRID_SIZE = 9
 DUCK_AMOUNT = 10
@@ -17,6 +18,7 @@ NUMBER_COLORS = {
     7: "hot pink",
     8: "chartreuse3",
 }
+
 
 def restart_program():
     python = sys.executable
@@ -34,31 +36,38 @@ class Tile:
         self.surrounds = surrounds  # How many ducks surrounds this tile?
         self.flag = flag
 
+
 class DuckSweeper:
     def __init__(self, root):
         self.root = root
-        self.root.title("🦆Sweeper")
+        self.root.title("DuckSweeper")
         self.root.geometry("800x800")
         self.root.minsize(200, 200)
         self.root.maxsize(1000, 1000)
 
         self.board: list[list]
         self.tiles: list[list]
-        self.tiles_left = GRID_SIZE*GRID_SIZE-DUCK_AMOUNT
+        self.tiles_left = GRID_SIZE * GRID_SIZE - DUCK_AMOUNT
         self.first_click = False
+
+        self.duck_logo = self.getEmoji("duck", 50)
+        self.duck_tile = self.getEmoji("duck", 20)
+        self.flag_emoji = self.getEmoji("flag", 20)
 
         mixer.init()
         self.quack = mixer.Sound("Quack.mp3")
 
         self.title_label = tk.Label(
             self.root,
-            text="🦆Sweeper",
-            font=("JetBrainsMono Nerd Font", 50),
+            image=self.duck_logo,
+            text="Sweeper",
+            compound="left",
+            font=("Arial", 50),
             fg="black",
             justify="center",
         )
         self.title_label.pack(side="top", anchor="center", pady=20)
-        
+
         # Create game frame:
         self.game_frame = tk.Frame(root)
         self.game_frame.pack(expand=True)
@@ -68,8 +77,10 @@ class DuckSweeper:
         self.kill_screen = tk.Frame(root)
         tk.Label(
             self.kill_screen,
-            text="YOU GOT 🦆-ed",
-            font=("JetBrainsMono Nerd Font", 60),
+            image=self.duck_logo,
+            text="YOU GOT",
+            compound="right",
+            font=("Arial", 60),
             fg="white",
         ).pack(pady=40)
         tk.Button(
@@ -94,10 +105,12 @@ class DuckSweeper:
                     command=lambda r=row, c=col: self.on_click(r, c),
                 )
                 button.bind(
-                    "<Button-3>", lambda event, r=row, c=col: self.on_right_click(event, r, c)
+                    "<Button-3>",
+                    lambda event, r=row, c=col: self.on_right_click(event, r, c),
                 )
                 button.bind(
-                    "<Button-2>", lambda event, r=row, c=col: self.on_right_click(event, r, c)
+                    "<Button-2>",
+                    lambda event, r=row, c=col: self.on_right_click(event, r, c),
                 )  # MacOS being weird
                 button.grid(row=row, column=col, sticky="nsew", padx=2, pady=2)
                 button_row.append(button)
@@ -114,18 +127,16 @@ class DuckSweeper:
             return
         self.revealTile(self.board[row][col])
 
-
     def on_right_click(self, _event, row, col):
         if not self.first_click:
             return
         tile = self.board[row][col]
         if tile.flag:
             tile.flag = False
-            self.tiles[row][col].config(text="")
+            self.tiles[row][col].config(image="")
         else:
             tile.flag = True
-            self.tiles[row][col].config(text="🚩")
-
+            self.tiles[row][col].config(image=self.flag_emoji)
 
     def createBoard(self) -> list[list]:
         board_tiles = []
@@ -135,7 +146,6 @@ class DuckSweeper:
                 tile_row.append(Tile(row, col))
             board_tiles.append(tile_row)
         return board_tiles
-
 
     def placeDucks(self, click_coord: tuple):
         count = 0
@@ -149,7 +159,6 @@ class DuckSweeper:
                 count += 1
                 self.board[row][col].duck = True
 
-
     def setSurrounds(self):
         for row in range(GRID_SIZE):
             for col in range(GRID_SIZE):
@@ -161,7 +170,6 @@ class DuckSweeper:
                         if tile.duck:
                             surrounds += 1
                 self.board[row][col].surrounds = surrounds
-
 
     def revealTile(self, tile: Tile):
         if tile.duck:
@@ -189,7 +197,7 @@ class DuckSweeper:
         self.tiles[tile.x][tile.y].config(bg="gray")
         if tile.duck:
             self.tiles[tile.x][tile.y].config(
-                text="🦆",
+                image=self.duck_tile,
             )
         elif tile.surrounds != 0:
             self.tiles[tile.x][tile.y].config(
@@ -202,10 +210,22 @@ class DuckSweeper:
             for tile in row:
                 if not tile.revealed:
                     self.updateRevealedTile(tile)
-    
+
     def gameOver(self):
         self.game_frame.pack_forget()
         self.kill_screen.pack(expand=True)
+
+    def getEmoji(self, emoji, size=20):
+        if emoji == "duck":
+            image = Image.open(r"1f986.png")
+            image = image.resize((size, size), Image.Resampling.LANCZOS)
+            return ImageTk.PhotoImage(image)
+        if emoji == "flag":
+            image = Image.open(r"1f6a9.png")
+            image = image.resize((size, size), Image.Resampling.LANCZOS)
+            return ImageTk.PhotoImage(image)
+        return
+
 
 if __name__ == "__main__":
     root = tk.Tk()
