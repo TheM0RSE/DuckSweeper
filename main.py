@@ -73,18 +73,19 @@ class DuckSweeper:
         self.game_frame.pack(expand=True)
         self.tiles = self.create_button_grid()
 
-        # Create kill screen:
-        self.kill_screen = tk.Frame(root)
-        tk.Label(
-            self.kill_screen,
+        # Create result screen:
+        self.result_frame = tk.Frame(root)
+        self.result_label = tk.Label(
+            self.result_frame,
             image=self.duck_logo,
-            text="YOU GOT",
+            text="RESULT",
             compound="right",
             font=("Arial", 60),
             fg="white",
-        ).pack(pady=40)
+        )
+        self.result_label.pack(pady=40)
         tk.Button(
-            self.kill_screen,
+            self.result_frame,
             text="RESTART",
             font=("JetBrainsMono Nerd Font", 60),
             fg="white",
@@ -162,7 +163,7 @@ class DuckSweeper:
     def setSurrounds(self):
         for row in range(GRID_SIZE):
             for col in range(GRID_SIZE):
-                if self.board[row][col].duck:  # If this tile is already a bomb, skip it
+                if self.board[row][col].duck:  # If this tile is already a duck, skip it
                     continue
                 surrounds = 0
                 for r in self.board[max(0, row - 1) : min(GRID_SIZE, row + 2)]:
@@ -183,7 +184,7 @@ class DuckSweeper:
         self.tiles_left -= 1
         self.updateRevealedTile(tile)
         if self.tiles_left <= 0:
-            self.revealAllTiles()
+            self.youWin()
             return
         if tile.surrounds == 0:
             for r in self.board[max(0, tile.x - 1) : min(GRID_SIZE, tile.x + 2)]:
@@ -213,7 +214,13 @@ class DuckSweeper:
 
     def gameOver(self):
         self.game_frame.pack_forget()
-        self.kill_screen.pack(expand=True)
+        self.result_label.config(text="YOU GOT", image=self.duck_logo)
+        self.result_frame.pack(expand=True)
+
+    def youWin(self):
+        self.game_frame.pack_forget()
+        self.result_label.config(text="YOU CLEARED THE ", image=self.duck_logo)
+        self.result_frame.pack(expand=True)
 
     def getEmoji(self, emoji, size=20):
         if emoji == "duck":
