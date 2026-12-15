@@ -5,8 +5,8 @@ import random
 from pygame import mixer
 from PIL import Image, ImageTk
 
-GRID_SIZE = 9
-DUCK_AMOUNT = 10
+GRID_SIZE = 16
+DUCK_AMOUNT = 40
 
 NUMBER_COLORS = {
     1: "yellow",
@@ -43,7 +43,7 @@ class DuckSweeper:
         self.root.title("DuckSweeper")
         self.root.geometry("800x800")
         self.root.minsize(200, 200)
-        self.root.maxsize(1000, 1000)
+        self.root.maxsize(800, 800)
 
         self.board: list[list]
         self.tiles: list[list]
@@ -70,8 +70,11 @@ class DuckSweeper:
 
         # Create game frame:
         self.game_frame = tk.Frame(root)
-        self.game_frame.pack(expand=True)
         self.tiles = self.create_button_grid()
+        for i in range(GRID_SIZE):
+            self.game_frame.grid_rowconfigure(i, weight=1)
+            self.game_frame.grid_columnconfigure(i, weight=1)
+        self.game_frame.pack(expand=True)
 
         # Create result screen:
         self.result_frame = tk.Frame(root)
