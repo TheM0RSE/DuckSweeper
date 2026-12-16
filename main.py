@@ -4,9 +4,7 @@ import tkinter as tk
 import random
 from pygame import mixer
 from PIL import Image, ImageTk
-
-GRID_SIZE = 16
-DUCK_AMOUNT = 40
+from enum import Enum
 
 NUMBER_COLORS = {
     1: "yellow",
@@ -17,6 +15,24 @@ NUMBER_COLORS = {
     6: "sky blue",
     7: "hot pink",
     8: "chartreuse3",
+}
+
+DIFFICULTIES = {
+    "DUCK": {
+        "GRID_SIZE": 9,
+        "DUCK_AMOUNT": 10,
+        "BACKGROUND": "yellow",
+    },
+    "DUCKIER": {
+        "GRID_SIZE": 16,
+        "DUCK_AMOUNT": 40,
+        "BACKGROUND": "orange",
+    },
+    "DUCKIEST": {
+        "GRID_SIZE": 25,
+        "DUCK_AMOUNT": 125,
+        "BACKGROUND": "red",
+    },
 }
 
 
@@ -47,7 +63,9 @@ class DuckSweeper:
 
         self.board: list[list]
         self.tiles: list[list]
-        self.tiles_left = GRID_SIZE * GRID_SIZE - DUCK_AMOUNT
+        self.tiles_left: int
+        self.grid_size: int
+        self.duck_amount: int
         self.first_click = False
 
         self.duck_logo = self.getEmoji("duck", 50)
@@ -67,15 +85,21 @@ class DuckSweeper:
             justify="center",
         )
         self.title_label.pack(side="top", anchor="center", pady=20)
-
+        # Create start frame:
+        self.start_frame = tk.Frame(root)
+        for difficulty in DIFFICULTIES:
+            tk.Button(
+                self.start_frame,
+                text=difficulty,
+                fg="black",
+                bg=DIFFICULTIES[difficulty]["BACKGROUND"],
+                font=("Arial", 40),
+                command=lambda diff=difficulty: self.set_difficulty(diff),
+            ).pack()
+        self.start_frame.pack(expand=True)
         # Create game frame:
         self.game_frame = tk.Frame(root)
-        self.tiles = self.create_button_grid()
-        for i in range(GRID_SIZE):
-            self.game_frame.grid_rowconfigure(i, weight=1)
-            self.game_frame.grid_columnconfigure(i, weight=1)
-        self.game_frame.pack(expand=True)
-
+        self.tiles: dict
         # Create result screen:
         self.result_frame = tk.Frame(root)
         self.result_label = tk.Label(
@@ -90,17 +114,24 @@ class DuckSweeper:
         tk.Button(
             self.result_frame,
             text="RESTART",
-            font=("JetBrainsMono Nerd Font", 60),
+            font=("Arial", 60),
             fg="white",
             bg="red",
             command=restart_program,
         ).pack(pady=40)
 
+    def create_game_frame(self):
+        self.tiles = self.create_button_grid()
+        for i in range(self.grid_size):
+            self.game_frame.grid_rowconfigure(i, weight=1)
+            self.game_frame.grid_columnconfigure(i, weight=1)
+        self.game_frame.pack(expand=True)
+
     def create_button_grid(self):
         button_grid = []
-        for row in range(GRID_SIZE):
+        for row in range(self.grid_size):
             button_row = []
-            for col in range(GRID_SIZE):
+            for col in range(self.grid_size):
                 button = tk.Button(
                     self.game_frame,
                     width=2,
@@ -142,35 +173,43 @@ class DuckSweeper:
             tile.flag = True
             self.tiles[row][col].config(image=self.flag_emoji)
 
+    def set_difficulty(self, difficulty):
+        if difficulty in DIFFICULTIES:
+            self.grid_size = DIFFICULTIES[difficulty]["GRID_SIZE"]
+            self.duck_amount = DIFFICULTIES[difficulty]["DUCK_AMOUNT"]
+            self.tiles_left = self.grid_size**2 - self.duck_amount
+            self.start_frame.pack_forget()
+            self.create_game_frame()
+
     def createBoard(self) -> list[list]:
         board_tiles = []
-        for row in range(GRID_SIZE):
+        for row in range(self.grid_size):
             tile_row = []
-            for col in range(GRID_SIZE):
+            for col in range(self.grid_size):
                 tile_row.append(Tile(row, col))
             board_tiles.append(tile_row)
         return board_tiles
 
     def placeDucks(self, click_coord: tuple):
         count = 0
-        while count < DUCK_AMOUNT:
-            val = random.randint(0, GRID_SIZE * GRID_SIZE - 1)
+        while count < self.duck_amount:
+            val = random.randint(0, self.grid_size * self.grid_size - 1)
 
-            row = val // GRID_SIZE
-            col = val % GRID_SIZE
+            row = val // self.grid_size
+            col = val % self.grid_size
 
             if not self.board[row][col].duck and click_coord != (row, col):
                 count += 1
                 self.board[row][col].duck = True
 
     def setSurrounds(self):
-        for row in range(GRID_SIZE):
-            for col in range(GRID_SIZE):
+        for row in range(self.grid_size):
+            for col in range(self.grid_size):
                 if self.board[row][col].duck:  # If this tile is already a duck, skip it
                     continue
                 surrounds = 0
-                for r in self.board[max(0, row - 1) : min(GRID_SIZE, row + 2)]:
-                    for tile in r[max(0, col - 1) : min(GRID_SIZE, col + 2)]:
+                for r in self.board[max(0, row - 1) : min(self.grid_size, row + 2)]:
+                    for tile in r[max(0, col - 1) : min(self.grid_size, col + 2)]:
                         if tile.duck:
                             surrounds += 1
                 self.board[row][col].surrounds = surrounds
@@ -190,8 +229,8 @@ class DuckSweeper:
             self.youWin()
             return
         if tile.surrounds == 0:
-            for r in self.board[max(0, tile.x - 1) : min(GRID_SIZE, tile.x + 2)]:
-                for t in r[max(0, tile.y - 1) : min(GRID_SIZE, tile.y + 2)]:
+            for r in self.board[max(0, tile.x - 1) : min(self.grid_size, tile.x + 2)]:
+                for t in r[max(0, tile.y - 1) : min(self.grid_size, tile.y + 2)]:
                     if t.revealed:
                         continue
                     self.revealTile(t)
