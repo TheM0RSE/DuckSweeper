@@ -1,6 +1,6 @@
 # :duck:Sweeper
 
-Sweep the field of tiles and avoid hitting the 10 hidden :duck:s.
+Sweep the field of tiles and avoid hitting the hidden :duck:s.
 
 <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/cb5c2239-90e2-4e2c-bb68-bfc34cb45108" />
 
