@@ -18,7 +18,8 @@ Cleared tiles will show how many :duck:s are surrounding them.
 >
 > _- William Shakespeare_
 
-# INSTALLATION GUIDE (Windows and Linux tested to work. Not completely sure if MacOS works, but it should):
+# INSTALLATION GUIDE:
+_Windows and Linux tested to work. Not completely sure if MacOS works, but it should..._
 ## 1. Install uv (for easy installation of dependencies and virtual environment)
 _Open the terminal._
 
