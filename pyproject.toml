@@ -11,3 +11,6 @@ dependencies = [
     "pygame-ce>=2.5.8",
     "tk>=0.1.0",
 ]
+required-environments = [
+  "sys_platform == 'win32' and platform_machine == 'AMD64'"
+]
